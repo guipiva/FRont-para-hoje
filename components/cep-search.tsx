@@ -12,11 +12,13 @@ import {
   TextInput,
 } from 'react-native-paper';
 
+/** Tipo para representar um estado brasileiro com UF e nome completo */
 type BrazilianState = {
   uf: string;
   name: string;
 };
 
+/** Tipo para armazenar a resposta da API ViaCEP com dados de endereço */
 type ViaCepResponse = {
   cep: string;
   logradouro: string;
@@ -27,6 +29,7 @@ type ViaCepResponse = {
   erro?: boolean;
 };
 
+/** Função que retorna um array com todos os 27 estados brasileiros */
 function getBrazilianStates(): BrazilianState[] {
   return [
     { uf: 'AC', name: 'Acre' },
@@ -60,52 +63,88 @@ function getBrazilianStates(): BrazilianState[] {
 }
 
 export function CepSearch() {
+  // Estado para armazenar o CEP digitado no formato "XXXXX-XXX"
   const [cep, setCep] = useState('');
+  
+  // Estado para armazenar o número do endereço digitado pelo usuário
   const [numero, setNumero] = useState('');
+  
+  // Estado para armazenar o complemento do endereço (apto, loja, etc)
   const [complemento, setComplemento] = useState('');
+  
+  // Estado para armazenar o UF (estado) selecionado
   const [estado, setEstado] = useState('');
+  
+  // Estado que indica se uma requisição está em andamento (para mostrar spinner)
   const [loading, setLoading] = useState(false);
+  
+  // Estado que controla a visibilidade do diálogo de confirmação
   const [dialogVisible, setDialogVisible] = useState(false);
+  
+  // Estado que controla se o menu de seleção de estados está aberto
   const [stateMenuVisible, setStateMenuVisible] = useState(false);
+  
+  // Estado para armazenar mensagens de erro
   const [errorMessage, setErrorMessage] = useState('');
+  
+  // Estado que armazena os dados do endereço retornados pela API ViaCEP
   const [address, setAddress] = useState<ViaCepResponse | null>(null);
 
+  // Memo que extrai apenas os dígitos do CEP (remove formatação e hífens)
   const cepDigits = useMemo(() => cep.replace(/\D/g, ''), [cep]);
 
+  /** Função que formata o CEP enquanto o usuário digita (adiciona o hífen automaticamente) */
   const formatCep = (value: string) => {
+    // Remove qualquer caractere que não seja dígito
     const digits = value.replace(/\D/g, '').slice(0, 8);
 
+    // Se tem 5 dígitos ou menos, retorna sem formatação
     if (digits.length <= 5) {
       return digits;
     }
 
+    // Se tem mais de 5, formata como XXXXX-XXX
     return `${digits.slice(0, 5)}-${digits.slice(5)}`;
   };
 
+  /** Memo que retorna o nome completo do estado baseado no UF selecionado */
   const selectedStateLabel = useMemo(() => {
     const selected = getBrazilianStates().find((item) => item.uf === estado);
     return selected ? `${selected.name} (${selected.uf})` : '';
   }, [estado]);
 
+  /** 
+   * Função que busca o endereço na API ViaCEP usando o CEP digitado
+   * - Valida se o CEP tem 8 dígitos
+   * - Faz requisição para https://viacep.com.br/ws/{cep}/json/
+   * - Preenche os campos automaticamente com os dados retornados
+   * - Trata erros e exibe mensagens apropriadas
+   */
   const handleSearch = async () => {
+    // Valida se o CEP tem exatamente 8 dígitos
     if (cepDigits.length !== 8) {
       setAddress(null);
       setErrorMessage('Digite um CEP valido com 8 numeros.');
       return;
     }
 
+    // Inicia o carregamento e limpa mensagens de erro anteriores
     setLoading(true);
     setErrorMessage('');
 
     try {
+      // Faz a requisição para a API ViaCEP
       const response = await fetch(`https://viacep.com.br/ws/${cepDigits}/json/`);
 
+      // Verifica se a resposta foi bem-sucedida
       if (!response.ok) {
         throw new Error('Falha na consulta do CEP.');
       }
 
+      // Converte a resposta em JSON
       const data: ViaCepResponse = await response.json();
 
+      // Verifica se a API retornou um erro (CEP não encontrado)
       if (data.erro) {
         setAddress(null);
         setComplemento('');
@@ -114,25 +153,25 @@ export function CepSearch() {
         return;
       }
 
+      // Se tudo correu bem, atualiza os estados com os dados retornados
       setAddress(data);
       setComplemento(data.complemento || '');
       setEstado(data.uf || '');
     } catch {
+      // Se ocorrer erro na requisição, limpa dados e exibe mensagem
       setAddress(null);
       setComplemento('');
       setEstado('');
       setErrorMessage('Nao foi possivel consultar o CEP. Verifique a conexao e tente novamente.');
     } finally {
+      // Finaliza o carregamento em qualquer situação
       setLoading(false);
     }
   };
 
   return (
     <View style={styles.container}>
-      <Text variant="headlineSmall" style={styles.title}>
-        Consulta ViaCEP
-      </Text>
-
+      {/* Input para o usuário digitar o CEP */}
       <TextInput
         label="Digite o CEP"
         mode="outlined"
@@ -141,13 +180,17 @@ export function CepSearch() {
         onChangeText={(value) => setCep(formatCep(value))}
         maxLength={9}
         placeholder="Ex: 01001000"
+        textColor="#000000"
+        activeOutlineColor="#2B7FE6"
         style={styles.input}
       />
 
-      <Button mode="contained" onPress={handleSearch} disabled={loading} style={styles.button}>
+      {/* Botão para acionar a busca do CEP na API ViaCEP */}
+      <Button mode="contained" buttonColor="#2B7FE6" onPress={handleSearch} disabled={loading} style={styles.button}>
         Buscar CEP
       </Button>
 
+      {/* Spinner de carregamento que aparece enquanto a requisição está em andamento */}
       {loading && (
         <View style={styles.loadingBox}>
           <ActivityIndicator animating size="small" />
@@ -155,19 +198,25 @@ export function CepSearch() {
         </View>
       )}
 
+      {/* Exibe mensagens de erro quando algo dá errado */}
       <HelperText type="error" visible={Boolean(errorMessage)}>
         {errorMessage}
       </HelperText>
 
+      {/* Card que contém os dados do endereço retornados pela API */}
       <Card style={styles.card}>
         <Card.Content>
-          <Text variant="titleMedium" style={styles.sectionTitle}>
+          {/* Título da seção "Dados do endereço" */}
+          <Text variant="titleMedium" style={[styles.sectionTitle, { color: '#000000' }]}>
             Dados do endereco
           </Text>
 
-          <TextInput label="Logradouro" mode="outlined" value={address?.logradouro ?? ''} editable={false} style={styles.input} />
-          <TextInput label="Bairro" mode="outlined" value={address?.bairro ?? ''} editable={false} style={styles.input} />
-          <TextInput label="Cidade" mode="outlined" value={address?.localidade ?? ''} editable={false} style={styles.input} />
+          {/* Campos de endereço que vêm da API ViaCEP (somente leitura) */}
+          <TextInput label="Logradouro" mode="outlined" value={address?.logradouro ?? ''} editable={false} textColor="#000000" style={styles.input} />
+          <TextInput label="Bairro" mode="outlined" value={address?.bairro ?? ''} editable={false} textColor="#000000" style={styles.input} />
+          <TextInput label="Cidade" mode="outlined" value={address?.localidade ?? ''} editable={false} textColor="#000000" style={styles.input} />
+          
+          {/* Menu dropdown para selecionar o estado (UF) */}
           <Menu
             visible={stateMenuVisible}
             onDismiss={() => setStateMenuVisible(false)}
@@ -177,6 +226,7 @@ export function CepSearch() {
                 <Text>{selectedStateLabel || 'Selecionar estado'}</Text>
               </Pressable>
             }>
+            {/* Lista rolável com todos os 27 estados brasileiros */}
             <ScrollView style={styles.menuScroll}>
               {getBrazilianStates().map((item) => (
                 <Menu.Item
@@ -191,6 +241,7 @@ export function CepSearch() {
             </ScrollView>
           </Menu>
 
+          {/* Input para o usuário digitar o número do endereço */}
           <TextInput
             label="Numero"
             mode="outlined"
@@ -198,25 +249,33 @@ export function CepSearch() {
             value={numero}
             onChangeText={setNumero}
             placeholder="Digite o numero"
+            textColor="#000000"
+            activeOutlineColor="#2B7FE6"
             style={styles.input}
           />
+          
+          {/* Input para o usuário digitar complementos (apto, sala, etc) */}
           <TextInput
             label="Complemento"
             mode="outlined"
             value={complemento}
             onChangeText={setComplemento}
             placeholder="Digite o complemento"
+            textColor="#000000"
+            activeOutlineColor="#2B7FE6"
             style={styles.input}
           />
 
+          {/* Botão para enviar o cadastro (função a ser implementada) */}
           <View style={styles.buttonWrapper}>
-            <Button mode="contained" onPress={() => setDialogVisible(true)}>
+            <Button mode="contained" buttonColor="#2B7FE6" onPress={() => setDialogVisible(true)}>
               Cadastrar
             </Button>
           </View>
         </Card.Content>
       </Card>
 
+      {/* Portal do diálogo que aparece quando o usuário clica em Cadastrar */}
       <Portal>
         <Dialog visible={dialogVisible} onDismiss={() => setDialogVisible(false)}>
           <Dialog.Title>Aviso</Dialog.Title>
@@ -224,7 +283,7 @@ export function CepSearch() {
             <Text>funcao a ser implementada</Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setDialogVisible(false)}>OK</Button>
+            <Button buttonColor="#2B7FE6" onPress={() => setDialogVisible(false)}>OK</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -233,48 +292,68 @@ export function CepSearch() {
   );
 }
 
+/** Estilos para o componente CepSearch */
 const styles = StyleSheet.create({
+  // Container principal - define layout e cores de fundo
   container: {
     flex: 1,
-    padding: 16,
+    padding: 8,
+    backgroundColor: '#FFFFFF',
   },
+  // Estilo do título
   title: {
-    marginBottom: 12,
+    marginBottom: 6,
+    fontSize: 16,
   },
+  // Estilo dos inputs/campos de texto
   input: {
-    marginBottom: 10,
+    marginBottom: 6,
+    backgroundColor: '#F0F0F0', // Cinza claro para melhor contraste
   },
+  // Estilo do botão de busca
   button: {
     marginTop: 2,
+    backgroundColor: '#2B7FE6', // Azul vibrante
   },
+  // Estilo da caixa de carregamento
   loadingBox: {
-    marginTop: 14,
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
+  // Estilo do card que contém os dados
   card: {
-    marginTop: 8,
+    marginTop: 6,
+    backgroundColor: '#FFFFFF',
   },
+  // Estilo do título "Dados do endereço"
   sectionTitle: {
-    marginBottom: 10,
+    marginBottom: 6,
+    fontSize: 14,
+    textAlign: 'center', // Centralizado
   },
+  // Estilo do wrapper do botão cadastrar
   buttonWrapper: {
-    marginTop: 8,
+    marginTop: 6,
     alignItems: 'center',
   },
+  // Estilo do trigger do menu de seleção de estado
   stateSelectTrigger: {
     borderWidth: 1,
-    borderColor: '#787878',
+    borderColor: '#D0D0D0',
     borderRadius: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: 6,
+    backgroundColor: '#F0F0F0',
   },
+  // Estilo do label "Estado"
   stateLabel: {
-    fontSize: 12,
-    marginBottom: 4,
+    fontSize: 11,
+    marginBottom: 2,
   },
+  // Estilo da lista rolável do menu
   menuScroll: {
     maxHeight: 260,
   },

@@ -1,1 +1,1 @@
-export { useColorScheme } from 'react-native';
+const colorScheme = useColorScheme() ?? 'light';
