@@ -7,7 +7,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
  * LAYOUT DE NAVEGAÇÃO COM ABAS (Tab Navigation)
  * Define as duas principais abas da aplicação:
  * 1. Home (Buscar CEP) - Aba inicial com o formulário
- * 2. Explore - Aba secundária para futuras funcionalidades
+ * 2. Usuários - Gerenciamento de cadastros
  */
 export default function TabLayout() {
   return (
@@ -37,13 +37,13 @@ export default function TabLayout() {
         }}
       />
 
-      {/* ABA 2: EXPLORE - Tela para futuras funcionalidades */}
+      {/* ABA 2: USUÁRIOS - Gerenciamento de cadastros */}
       <Tabs.Screen
-        name="explore"
+        name="usuarios"
         options={{
-          title: 'Buscar',
+          title: 'Usuários',
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={26} name="magnifyingglass" color={color} />
+            <IconSymbol size={26} name="person.fill" color={color} />
           ),
         }}
       />
